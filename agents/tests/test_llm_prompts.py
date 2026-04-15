@@ -239,3 +239,141 @@ def test_clarification_user_prompt_empty_unknowns_does_not_raise():
         mappings=[],
     )
     assert isinstance(prompt, str)
+
+
+# ── Risk ──────────────────────────────────────────────────────────────────────
+
+from agents.llm.prompts.risk import risk_system_prompt, risk_user_prompt
+
+
+def test_risk_system_prompt_is_string():
+    assert isinstance(risk_system_prompt(baseline_policy=SAMPLE_POLICY), str)
+
+
+def test_risk_system_prompt_contains_grounding_instruction():
+    assert GROUNDING_INSTRUCTION in risk_system_prompt(baseline_policy=SAMPLE_POLICY)
+
+
+def test_risk_system_prompt_contains_baseline_policy():
+    prompt = risk_system_prompt(baseline_policy=SAMPLE_POLICY)
+    assert "FLSA minimum wage" in prompt
+
+
+def test_risk_system_prompt_contains_severity_levels():
+    prompt = risk_system_prompt(baseline_policy=SAMPLE_POLICY)
+    assert "blocking" in prompt
+    assert "warning" in prompt
+    assert "informational" in prompt
+
+
+def test_risk_system_prompt_contains_conflict_schema():
+    prompt = risk_system_prompt(baseline_policy=SAMPLE_POLICY)
+    assert "conflicts" in prompt
+    assert "conflict_description" in prompt
+
+
+def test_risk_user_prompt_contains_source_identifier():
+    prompt = risk_user_prompt(
+        mappings=SAMPLE_MAPPINGS,
+        source_identifier="mn-payroll-tax.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "mn-payroll-tax.pdf" in prompt
+
+
+def test_risk_user_prompt_contains_jurisdiction():
+    prompt = risk_user_prompt(
+        mappings=SAMPLE_MAPPINGS,
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "MN" in prompt
+
+
+def test_risk_user_prompt_contains_mapping_object_class():
+    prompt = risk_user_prompt(
+        mappings=SAMPLE_MAPPINGS,
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "Deduction" in prompt
+
+
+def test_risk_user_prompt_empty_mappings_does_not_raise():
+    prompt = risk_user_prompt(
+        mappings=[],
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert isinstance(prompt, str)
+
+
+# ── Reviewer ──────────────────────────────────────────────────────────────────
+
+from agents.llm.prompts.reviewer import reviewer_system_prompt, reviewer_user_prompt
+
+
+def test_reviewer_system_prompt_is_string():
+    assert isinstance(reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY), str)
+
+
+def test_reviewer_system_prompt_contains_grounding_instruction():
+    assert GROUNDING_INSTRUCTION in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_system_prompt_contains_taxonomy():
+    prompt = reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+    assert "Deduction" in prompt
+
+
+def test_reviewer_system_prompt_contains_evals_field():
+    assert "evals" in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_system_prompt_contains_output_gate_field():
+    assert "output_gate" in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_system_prompt_contains_execution_owner_field():
+    assert "execution_owner" in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_system_prompt_contains_intent_field():
+    assert "intent" in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_system_prompt_contains_insight_field():
+    assert "insight" in reviewer_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_reviewer_user_prompt_contains_source_identifier():
+    prompt = reviewer_user_prompt(
+        mappings=SAMPLE_MAPPINGS,
+        conflicts=[],
+        clarifications=[],
+        source_identifier="mn-payroll-tax.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "mn-payroll-tax.pdf" in prompt
+
+
+def test_reviewer_user_prompt_contains_mappings():
+    prompt = reviewer_user_prompt(
+        mappings=SAMPLE_MAPPINGS,
+        conflicts=[],
+        clarifications=[],
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "Deduction" in prompt
+
+
+def test_reviewer_user_prompt_empty_inputs_does_not_raise():
+    prompt = reviewer_user_prompt(
+        mappings=[],
+        conflicts=[],
+        clarifications=[],
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert isinstance(prompt, str)

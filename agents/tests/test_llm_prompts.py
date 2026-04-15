@@ -112,3 +112,130 @@ def test_scanner_user_prompt_empty_chunks_does_not_raise():
     prompt = scanner_user_prompt(chunks=[], source_identifier="test.pdf")
     assert isinstance(prompt, str)
     assert "test.pdf" in prompt
+
+
+# ── Interpreter ───────────────────────────────────────────────────────────────
+
+from agents.llm.prompts.interpreter import interpreter_system_prompt, interpreter_user_prompt
+
+
+def test_interpreter_system_prompt_is_string():
+    assert isinstance(interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY), str)
+
+
+def test_interpreter_system_prompt_contains_grounding_instruction():
+    assert GROUNDING_INSTRUCTION in interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_interpreter_system_prompt_contains_taxonomy():
+    prompt = interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+    assert "Deduction" in prompt
+
+
+def test_interpreter_system_prompt_contains_object_class_field():
+    assert "object_class" in interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_interpreter_system_prompt_contains_operation_type_field():
+    assert "operation_type" in interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_interpreter_system_prompt_contains_executable_by_field():
+    assert "executable_by" in interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_interpreter_system_prompt_contains_citations_field():
+    assert "citations" in interpreter_system_prompt(taxonomy_yaml=SAMPLE_TAXONOMY)
+
+
+def test_interpreter_user_prompt_contains_source_identifier():
+    prompt = interpreter_user_prompt(
+        chunks=SAMPLE_CHUNKS,
+        source_identifier="mn-payroll-tax.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "mn-payroll-tax.pdf" in prompt
+
+
+def test_interpreter_user_prompt_contains_jurisdiction():
+    prompt = interpreter_user_prompt(
+        chunks=SAMPLE_CHUNKS,
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "MN" in prompt
+
+
+def test_interpreter_user_prompt_contains_chunk_text():
+    prompt = interpreter_user_prompt(
+        chunks=SAMPLE_CHUNKS,
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert "separate deduction code" in prompt
+
+
+def test_interpreter_user_prompt_empty_chunks_does_not_raise():
+    prompt = interpreter_user_prompt(
+        chunks=[],
+        source_identifier="test.pdf",
+        document_metadata=SAMPLE_METADATA,
+    )
+    assert isinstance(prompt, str)
+
+
+# ── Clarification ─────────────────────────────────────────────────────────────
+
+from agents.llm.prompts.clarification import clarification_system_prompt, clarification_user_prompt
+
+
+def test_clarification_system_prompt_is_string():
+    assert isinstance(clarification_system_prompt(), str)
+
+
+def test_clarification_system_prompt_contains_grounding_instruction():
+    assert GROUNDING_INSTRUCTION in clarification_system_prompt()
+
+
+def test_clarification_system_prompt_contains_question_types():
+    prompt = clarification_system_prompt()
+    assert "single_choice" in prompt
+    assert "multi_choice" in prompt
+    assert "free_text" in prompt
+
+
+def test_clarification_system_prompt_contains_classification_set():
+    prompt = clarification_system_prompt()
+    assert "full_time_nonexempt" in prompt
+    assert "part_time" in prompt
+
+
+def test_clarification_system_prompt_contains_skippable_field():
+    assert "skippable" in clarification_system_prompt()
+
+
+def test_clarification_user_prompt_contains_unknown():
+    prompt = clarification_user_prompt(
+        unknowns=["Missing rate value in §3.2"],
+        source_identifier="test.pdf",
+        mappings=SAMPLE_MAPPINGS,
+    )
+    assert "Missing rate value" in prompt
+
+
+def test_clarification_user_prompt_contains_source_identifier():
+    prompt = clarification_user_prompt(
+        unknowns=["Some unknown"],
+        source_identifier="mn-payroll-tax.pdf",
+        mappings=SAMPLE_MAPPINGS,
+    )
+    assert "mn-payroll-tax.pdf" in prompt
+
+
+def test_clarification_user_prompt_empty_unknowns_does_not_raise():
+    prompt = clarification_user_prompt(
+        unknowns=[],
+        source_identifier="test.pdf",
+        mappings=[],
+    )
+    assert isinstance(prompt, str)

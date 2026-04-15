@@ -1,0 +1,10 @@
+data/uploads/
+data/graph/
+data/jobs.db
+.env
+!.env.example
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/

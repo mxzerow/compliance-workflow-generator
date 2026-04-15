@@ -1,33 +1,120 @@
 import { Router } from 'express';
+import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
 import { jobStore, type JobStatus } from './jobStore.js';
 import { callbackAuth } from '../middleware/callbackAuth.js';
+import { config } from '../config.js';
+import { writeUploadedFile, writeScrapedText } from '../upload/fileWriter.js';
+import { scrapeUrl } from '../upload/urlScraper.js';
+import { dispatchToAgents } from '../dispatch/agentDispatch.js';
 
 const router = Router();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: config.maxUploadSizeMb * 1024 * 1024 },
+});
 
-router.post('/', (req, res) => {
+function parseFormats(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw as string[];
+  if (typeof raw === 'string') return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  return ['canonical-json'];
+}
+
+router.post('/', upload.single('file'), async (req, res) => {
+  const jobId = uuidv4();
+  let sourceIdentifier: string;
+  let filePath: string | undefined;
+
+  try {
+    if (req.file) {
+      // Multipart file upload
+      const written = await writeUploadedFile(
+        jobId,
+        req.file.buffer,
+        req.file.originalname,
+        config.dataDir,
+      );
+      sourceIdentifier = written.sourceIdentifier;
+      filePath = written.filePath;
+    } else if (typeof req.body.url === 'string' && req.body.url.trim()) {
+      // URL submission
+      const scraped = await scrapeUrl(req.body.url.trim(), config.maxScrapeChars);
+      if (scraped.contentType === 'pdf' && scraped.buffer) {
+        const written = await writeUploadedFile(
+          jobId,
+          scraped.buffer,
+          'source.pdf',
+          config.dataDir,
+        );
+        sourceIdentifier = req.body.url.trim();
+        filePath = written.filePath;
+      } else {
+        const written = await writeScrapedText(
+          jobId,
+          scraped.text,
+          req.body.url.trim(),
+          config.dataDir,
+        );
+        sourceIdentifier = written.sourceIdentifier;
+        filePath = written.filePath;
+      }
+    } else {
+      // Legacy JSON path: sourceIdentifier only — no file written, no dispatch
+      sourceIdentifier = req.body.sourceIdentifier ?? 'unknown';
+    }
+  } catch (err) {
+    res.status(422).json({ error: err instanceof Error ? err.message : 'Input processing failed' });
+    return;
+  }
+
   const job = {
-    id: uuidv4(),
+    id: jobId,
     status: 'queued' as JobStatus,
-    sourceIdentifier: req.body.sourceIdentifier ?? 'unknown',
-    outputFormats: req.body.outputFormats ?? ['canonical-json'],
+    sourceIdentifier,
+    outputFormats: parseFormats(req.body.outputFormats),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     nodeStatuses: {},
   };
   jobStore.create(job);
+
+  if (filePath) {
+    const agentsUrl = `http://${config.agentsHost}:${config.agentsPort}`;
+    const capturedFilePath = filePath;
+    setImmediate(() => {
+      dispatchToAgents(
+        {
+          job_id: jobId,
+          file_path: capturedFilePath,
+          source_identifier: sourceIdentifier,
+          output_formats: job.outputFormats,
+        },
+        agentsUrl,
+        config.internalCallbackSecret,
+      ).catch((err: Error) => {
+        console.error(`[dispatch] Job ${jobId} dispatch failed: ${err.message}`);
+      });
+    });
+  }
+
   res.status(201).json(job);
 });
 
 router.get('/:id', (req, res) => {
   const job = jobStore.get(req.params.id);
-  if (!job) { res.status(404).json({ error: 'Job not found' }); return; }
+  if (!job) {
+    res.status(404).json({ error: 'Job not found' });
+    return;
+  }
   res.json(job);
 });
 
 router.post('/:id/callback', callbackAuth, (req, res) => {
   const job = jobStore.get(req.params.id);
-  if (!job) { res.status(404).json({ error: 'Job not found' }); return; }
+  if (!job) {
+    res.status(404).json({ error: 'Job not found' });
+    return;
+  }
   const { node, status, summary, canonicalOutput } = req.body;
   const nodeStatuses = { ...job.nodeStatuses, [node]: { status, summary } };
   const updated = jobStore.update(req.params.id, {

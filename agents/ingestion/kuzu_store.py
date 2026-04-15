@@ -10,6 +10,9 @@ Schema (Phase 2 scope — Document and Chunk nodes only):
 
 Additional node types (Section, Requirement, Mapping, SOPStep, Citation,
 PolicyConflict) are added in Phase 5 when the agent pipeline is wired up.
+
+NOTE: Kuzu 0.5.0's get_as_df() requires pandas. We use the native row
+iteration API (has_next / get_next) throughout to avoid the extra dependency.
 """
 from __future__ import annotations
 
@@ -20,6 +23,22 @@ from typing import Any
 import kuzu  # type: ignore[import]
 
 from agents.ingestion.models import Chunk
+
+
+# ---------------------------------------------------------------------------
+# Helper
+# ---------------------------------------------------------------------------
+
+def _iter_rows(result: Any) -> list[list[Any]]:
+    """Return all rows from a Kuzu QueryResult as a list-of-lists.
+
+    Each element of the outer list is one row; each element of the inner list
+    is a column value (primitive, dict for nodes/rels, etc.).
+    """
+    rows: list[list[Any]] = []
+    while result.has_next():
+        rows.append(result.get_next())
+    return rows
 
 
 class KuzuStore:
@@ -114,11 +133,12 @@ class KuzuStore:
             "MATCH (d:Document {job_id: $job_id}) RETURN d",
             {"job_id": job_id},
         )
-        rows = result.get_as_df()
-        if rows.empty:
+        rows = _iter_rows(result)
+        if not rows:
             return None
-        row = rows.iloc[0]["d"]
-        return dict(row)
+        # row[0] is the Document node — Kuzu returns it as a dict of properties
+        node = rows[0][0]
+        return dict(node)
 
     # ── Chunk nodes ───────────────────────────────────────────────────────────
 
@@ -168,11 +188,10 @@ class KuzuStore:
             "MATCH (c:Chunk {chunk_id: $chunk_id}) RETURN c",
             {"chunk_id": chunk_id},
         )
-        rows = result.get_as_df()
-        if rows.empty:
+        rows = _iter_rows(result)
+        if not rows:
             return None
-        row = rows.iloc[0]["c"]
-        d = dict(row)
+        d = dict(rows[0][0])
         # Normalise sentinel values
         if d.get("page_number") == -1:
             d["page_number"] = None
@@ -186,10 +205,10 @@ class KuzuStore:
             "MATCH (d:Document {job_id: $job_id})-[:HAS_CHUNK]->(c:Chunk) RETURN count(c) AS n",
             {"job_id": job_id},
         )
-        rows = result.get_as_df()
-        if rows.empty:
+        rows = _iter_rows(result)
+        if not rows:
             return 0
-        return int(rows.iloc[0]["n"])
+        return int(rows[0][0])
 
     def get_chunk_ids(self, *, job_id: str) -> list[str]:
         """Return all chunk_ids associated with *job_id*."""
@@ -197,7 +216,4 @@ class KuzuStore:
             "MATCH (d:Document {job_id: $job_id})-[:HAS_CHUNK]->(c:Chunk) RETURN c.chunk_id AS chunk_id",
             {"job_id": job_id},
         )
-        rows = result.get_as_df()
-        if rows.empty:
-            return []
-        return rows["chunk_id"].tolist()
+        return [row[0] for row in _iter_rows(result)]

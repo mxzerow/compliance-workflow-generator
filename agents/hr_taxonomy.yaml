@@ -1,0 +1,69 @@
+# HR Object Taxonomy — agents/hr_taxonomy.yaml
+# Defines the platform-agnostic vocabulary used by the Interpreter and Reviewer agents.
+# Operations map regulatory requirements to abstract HR operations any HCM can execute.
+# Version: 1.0  Last verified: 2024-07-01
+
+hcm_executable:
+  - object_class: Deduction
+    description: Money withheld from a paycheck (tax, garnishment, benefit contribution)
+    execution_owner: Payroll Administrator
+  - object_class: Earning
+    description: Money added beyond base pay (overtime, allowances, shift differential)
+    execution_owner: Payroll Administrator
+  - object_class: PayRate
+    description: Compensation rate and minimum floors
+    execution_owner: Payroll Administrator
+  - object_class: Accrual
+    description: Accumulating balances (PTO, sick leave, state-mandated leave)
+    execution_owner: HR Operations / Benefits Administrator
+  - object_class: TaxRule
+    description: Tax calculation, withholding, and reporting rules
+    execution_owner: Payroll Administrator
+  - object_class: LeavePolicy
+    description: Leave entitlements, usage rules, paid/unpaid status
+    execution_owner: HR Operations / Benefits Administrator
+  - object_class: BenefitPlan
+    description: Health, retirement, FSA, disability, life plans
+    execution_owner: Benefits Administrator
+  - object_class: WorkSchedule
+    description: Weekly hours, overtime thresholds, rest period rules
+    execution_owner: HR Operations
+  - object_class: EligibilityRule
+    description: Who qualifies for a program, obligation, or benefit
+    execution_owner: HR Operations
+
+human_executable:
+  - object_class: PostingObligation
+    description: Required physical or digital notice postings
+    execution_owner: HR Operations / Office Manager
+  - object_class: TrainingRequirement
+    description: Mandatory training for employees or managers
+    execution_owner: HR Operations / Training Coordinator
+  - object_class: ReportingObligation
+    description: Regulatory filings, forms, submission deadlines
+    execution_owner: Payroll Administrator / Compliance Officer
+  - object_class: RecordKeepingRequirement
+    description: What records to maintain and for how long
+    execution_owner: HR Operations / Records Manager
+  - object_class: AuditRequirement
+    description: Required self-audits or compliance readiness assessments
+    execution_owner: Compliance Officer / HR Director
+
+operation_types:
+  - CREATE
+  - UPDATE
+  - CONFIGURE
+  - ACTIVATE
+  - DEACTIVATE
+  - VALIDATE
+  - ASSIGN
+
+employee_classifications:
+  - all              # applies regardless of classification (default when regulation is silent)
+  - full_time_exempt     # salaried, FLSA exempt
+  - full_time_nonexempt  # hourly or salaried, FLSA non-exempt
+  - part_time            # typically < 30 hours/week
+  - seasonal             # temporary, season-tied
+  - temporary            # fixed-term contract
+  - contractor           # independent contractor (1099)
+  - intern               # paid or unpaid

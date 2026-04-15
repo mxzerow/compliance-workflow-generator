@@ -1,0 +1,47 @@
+version: "3.8"
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "${BACKEND_PORT:-3001}:3001"
+    environment:
+      INTERNAL_CALLBACK_SECRET: ${INTERNAL_CALLBACK_SECRET}
+      AGENTS_HOST: agents
+      AGENTS_PORT: "8000"
+      DATA_DIR: /data
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
+      PERSISTENCE_ENABLED: ${PERSISTENCE_ENABLED:-false}
+    volumes:
+      - data_volume:/data
+    depends_on: [agents]
+    networks: [internal]
+
+  agents:
+    build: ./agents
+    ports:
+      - "${AGENTS_PORT:-8000}:8000"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-}
+      INTERNAL_CALLBACK_SECRET: ${INTERNAL_CALLBACK_SECRET}
+      DATA_DIR: /data
+      BACKEND_PORT: "3001"
+    volumes:
+      - data_volume:/data
+    networks: [internal]
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on: [backend]
+    networks: [internal]
+
+volumes:
+  data_volume:
+
+networks:
+  internal:
+    driver: bridge

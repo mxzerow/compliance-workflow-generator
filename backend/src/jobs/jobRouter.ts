@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
-import { jobStore, type JobStatus } from './jobStore.js';
+import { jobStore, type Job, type JobStatus } from './jobStore.js';
 import { callbackAuth } from '../middleware/callbackAuth.js';
 import { config } from '../config.js';
 import { writeUploadedFile, writeScrapedText } from '../upload/fileWriter.js';
@@ -115,13 +115,85 @@ router.post('/:id/callback', callbackAuth, (req, res) => {
     res.status(404).json({ error: 'Job not found' });
     return;
   }
-  const { node, status, summary, canonicalOutput } = req.body;
+  const { node, status, summary, canonicalOutput, clarificationQuestions } = req.body;
   const nodeStatuses = { ...job.nodeStatuses, [node]: { status, summary } };
-  const updated = jobStore.update(req.params.id, {
-    nodeStatuses,
-    ...(canonicalOutput ? { canonicalOutput, status: 'complete' as JobStatus } : {}),
-  });
+
+  let patch: Partial<Job> = { nodeStatuses };
+  if (canonicalOutput) {
+    patch = { ...patch, canonicalOutput, status: 'complete' as JobStatus };
+  } else if (Array.isArray(clarificationQuestions) && clarificationQuestions.length > 0) {
+    patch = {
+      ...patch,
+      clarificationQuestions,
+      status: 'awaiting_clarification' as JobStatus,
+    };
+  }
+
+  const updated = jobStore.update(req.params.id, patch);
   res.json(updated);
+});
+
+// ── Clarification pause/resume ────────────────────────────────────────────────
+
+router.get('/:id/clarifications', (req, res) => {
+  const job = jobStore.get(req.params.id);
+  if (!job) {
+    res.status(404).json({ error: 'Job not found' });
+    return;
+  }
+  if (job.status !== 'awaiting_clarification') {
+    res.status(409).json({ error: 'Job is not awaiting clarification', status: job.status });
+    return;
+  }
+  res.json({ clarificationQuestions: job.clarificationQuestions ?? [] });
+});
+
+router.post('/:id/clarifications', async (req, res) => {
+  const job = jobStore.get(req.params.id);
+  if (!job) {
+    res.status(404).json({ error: 'Job not found' });
+    return;
+  }
+  if (job.status !== 'awaiting_clarification') {
+    res.status(409).json({ error: 'Job is not awaiting clarification', status: job.status });
+    return;
+  }
+
+  const { answers } = req.body as { answers: unknown[] };
+  if (!Array.isArray(answers)) {
+    res.status(400).json({ error: '`answers` must be an array' });
+    return;
+  }
+
+  // Optimistically mark job as running before we hear back from agents
+  jobStore.update(req.params.id, { status: 'running' as JobStatus });
+
+  // Forward answers to agents service to resume part2
+  const agentsUrl = `http://${config.agentsHost}:${config.agentsPort}`;
+  try {
+    const agentsRes = await fetch(`${agentsUrl}/resume/${req.params.id}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Callback-Secret': config.internalCallbackSecret,
+      },
+      body: JSON.stringify({ clarification_answers: answers }),
+    });
+    if (!agentsRes.ok) {
+      const text = await agentsRes.text();
+      console.error(`[clarification] agents resume failed ${agentsRes.status}: ${text}`);
+      jobStore.update(req.params.id, { status: 'failed' as JobStatus, error: 'Resume failed' });
+      res.status(502).json({ error: 'Failed to resume pipeline', detail: text });
+      return;
+    }
+  } catch (err) {
+    console.error(`[clarification] agents resume error: ${err}`);
+    jobStore.update(req.params.id, { status: 'failed' as JobStatus, error: String(err) });
+    res.status(502).json({ error: 'Failed to reach agents service' });
+    return;
+  }
+
+  res.json({ job_id: req.params.id, status: 'resuming' });
 });
 
 export { router as jobRouter };

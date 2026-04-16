@@ -15,3 +15,4 @@ fpdf2==2.7.9
 anthropic==0.28.0
 openai==1.35.3
 google-generativeai==0.5.4
+langgraph==0.2.27

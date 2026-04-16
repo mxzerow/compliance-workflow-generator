@@ -11,6 +11,7 @@ export interface Job {
   updatedAt: string;
   nodeStatuses: Record<string, { status: string; summary?: string }>;
   canonicalOutput?: unknown;
+  clarificationQuestions?: unknown[];
   error?: string;
 }
 

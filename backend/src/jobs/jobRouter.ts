@@ -7,6 +7,8 @@ import { config } from '../config.js';
 import { writeUploadedFile, writeScrapedText } from '../upload/fileWriter.js';
 import { scrapeUrl } from '../upload/urlScraper.js';
 import { dispatchToAgents } from '../dispatch/agentDispatch.js';
+import { adapt } from '../output/index.js';
+import type { CanonicalOutput } from '../output/types.js';
 
 const router = Router();
 const upload = multer({
@@ -194,6 +196,34 @@ router.post('/:id/clarifications', async (req, res) => {
   }
 
   res.json({ job_id: req.params.id, status: 'resuming' });
+});
+
+router.get('/:id/output/:format', (req, res) => {
+  const job = jobStore.get(req.params.id);
+  if (!job) {
+    res.status(404).json({ error: 'Job not found' });
+    return;
+  }
+  if (!job.outputFormats.includes(req.params.format)) {
+    res.status(400).json({ error: 'Format not requested for this job' });
+    return;
+  }
+  if (!job.canonicalOutput) {
+    res.status(409).json({ error: 'Job output not ready' });
+    return;
+  }
+  const result = adapt(
+    req.params.format,
+    job.canonicalOutput as CanonicalOutput,
+    job.sourceIdentifier,
+  );
+  if (!result) {
+    res.status(400).json({ error: 'Unknown format' });
+    return;
+  }
+  res.setHeader('Content-Type', result.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  res.send(result.body);
 });
 
 export { router as jobRouter };

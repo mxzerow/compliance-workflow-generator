@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalJson } from '../src/output/adapters/canonicalJson.js';
 import { humanReadableSop } from '../src/output/adapters/humanReadableSop.js';
+import { workdayAgent } from '../src/output/adapters/workdayAgent.js';
 import type { CanonicalOutput } from '../src/output/types.js';
 
 const SAMPLE: CanonicalOutput = {
@@ -91,6 +92,50 @@ describe('humanReadableSop adapter', () => {
     const { body } = humanReadableSop(output, 'test.pdf');
     expect(body).not.toContain('<script>');
     expect(body).toContain('&lt;script&gt;');
+  });
+});
+
+describe('workdayAgent adapter', () => {
+  it('returns application/json content type', () => {
+    expect(workdayAgent(SAMPLE, 'mn_tax.pdf').contentType).toBe('application/json');
+  });
+
+  it('filename has -workday.json suffix', () => {
+    expect(workdayAgent(SAMPLE, 'mn_tax.pdf').filename).toMatch(/-workday\.json$/);
+  });
+
+  it('body has workday_manifest with version 1.0', () => {
+    const parsed = JSON.parse(workdayAgent(SAMPLE, 'mn_tax.pdf').body) as {
+      workday_manifest: { version: string };
+    };
+    expect(parsed.workday_manifest.version).toBe('1.0');
+  });
+
+  it('maps task_steps to business_process_steps with correct fields', () => {
+    const parsed = JSON.parse(workdayAgent(SAMPLE, 'mn_tax.pdf').body) as {
+      workday_manifest: {
+        business_process_steps: Array<{
+          step_id: string;
+          action_type: string;
+          workday_object_type: string;
+          parameters: Record<string, unknown>;
+        }>;
+      };
+    };
+    const steps = parsed.workday_manifest.business_process_steps;
+    expect(steps).toHaveLength(1);
+    expect(steps[0].step_id).toBe('step_1');
+    expect(steps[0].action_type).toBe('create');
+    expect(steps[0].workday_object_type).toBe('DeductionCode');
+    expect(steps[0].parameters).toEqual({ code: 'MN-SIT', rate: 0.0535 });
+  });
+
+  it('includes source and generated_at in manifest', () => {
+    const parsed = JSON.parse(workdayAgent(SAMPLE, 'mn_tax.pdf').body) as {
+      workday_manifest: { source: string; generated_at: string };
+    };
+    expect(parsed.workday_manifest.source).toBe('mn_tax.pdf');
+    expect(parsed.workday_manifest.generated_at).toMatch(/^\d{4}-/);
   });
 });
 

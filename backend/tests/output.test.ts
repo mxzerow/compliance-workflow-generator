@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canonicalJson } from '../src/output/adapters/canonicalJson.js';
+import { humanReadableSop } from '../src/output/adapters/humanReadableSop.js';
 import type { CanonicalOutput } from '../src/output/types.js';
 
 const SAMPLE: CanonicalOutput = {
@@ -54,3 +55,42 @@ describe('canonicalJson adapter', () => {
     expect(canonicalJson(SAMPLE, 'mn_tax.pdf').filename).toContain('mn_tax');
   });
 });
+
+describe('humanReadableSop adapter', () => {
+  it('returns text/html content type', () => {
+    expect(humanReadableSop(SAMPLE, 'mn_tax.pdf').contentType).toBe('text/html; charset=utf-8');
+  });
+
+  it('filename has .html extension', () => {
+    expect(humanReadableSop(SAMPLE, 'mn_tax.pdf').filename).toMatch(/\.html$/);
+  });
+
+  it('body is a complete HTML document', () => {
+    const { body } = humanReadableSop(SAMPLE, 'mn_tax.pdf');
+    expect(body).toContain('<!DOCTYPE html>');
+    expect(body).toContain('</html>');
+  });
+
+  it('body contains the step title', () => {
+    expect(humanReadableSop(SAMPLE, 'mn_tax.pdf').body).toContain('Create Deduction Code');
+  });
+
+  it('body contains risk flag description', () => {
+    expect(humanReadableSop(SAMPLE, 'mn_tax.pdf').body).toContain('Rate may change annually.');
+  });
+
+  it('body contains citation excerpt', () => {
+    expect(humanReadableSop(SAMPLE, 'mn_tax.pdf').body).toContain('Minnesota rate is 5.35%.');
+  });
+
+  it('HTML-escapes < and > in content', () => {
+    const output: CanonicalOutput = {
+      ...SAMPLE,
+      task_steps: [{ ...SAMPLE.task_steps[0], title: '<script>alert(1)</script>' }],
+    };
+    const { body } = humanReadableSop(output, 'test.pdf');
+    expect(body).not.toContain('<script>');
+    expect(body).toContain('&lt;script&gt;');
+  });
+});
+

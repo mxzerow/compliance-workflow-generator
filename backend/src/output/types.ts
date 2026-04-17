@@ -11,6 +11,25 @@ export interface TaskStepOperation {
   constraints: Record<string, unknown>;
 }
 
+export interface Citation {
+  source_identifier: string;
+  page: number | null;
+  section: string | null;
+  excerpt: string;
+}
+
+export interface EvalCheck {
+  eval_id: string;
+  check: string;
+  on_failure: Record<string, unknown>;
+}
+
+export interface OutputGate {
+  condition: string;
+  on_failure: string;
+  escalation_message: string;
+}
+
 export interface TaskStep {
   step_number: number;
   executable_by: string;
@@ -20,18 +39,9 @@ export interface TaskStep {
   operation: TaskStepOperation;
   preconditions: string[];
   postconditions: string[];
-  citations: Array<{
-    source_identifier: string;
-    page: number | null;
-    section: string | null;
-    excerpt: string;
-  }>;
-  evals: Array<{
-    eval_id: string;
-    check: string;
-    on_failure: Record<string, unknown>;
-  }>;
-  output_gate: { condition: string; on_failure: string; escalation_message: string };
+  citations: Citation[];
+  evals: EvalCheck[];
+  output_gate: OutputGate;
   clarification_status: string;
   inferred: boolean;
 }

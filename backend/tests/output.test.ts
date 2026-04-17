@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { canonicalJson } from '../src/output/adapters/canonicalJson.js';
 import { humanReadableSop } from '../src/output/adapters/humanReadableSop.js';
 import { workdayAgent } from '../src/output/adapters/workdayAgent.js';
+import { adpAgent } from '../src/output/adapters/adpAgent.js';
 import type { CanonicalOutput } from '../src/output/types.js';
 
 const SAMPLE: CanonicalOutput = {
@@ -136,6 +137,50 @@ describe('workdayAgent adapter', () => {
     };
     expect(parsed.workday_manifest.source).toBe('mn_tax.pdf');
     expect(parsed.workday_manifest.generated_at).toMatch(/^\d{4}-/);
+  });
+});
+
+describe('adpAgent adapter', () => {
+  it('returns application/json content type', () => {
+    expect(adpAgent(SAMPLE, 'mn_tax.pdf').contentType).toBe('application/json');
+  });
+
+  it('filename has -adp.json suffix', () => {
+    expect(adpAgent(SAMPLE, 'mn_tax.pdf').filename).toMatch(/-adp\.json$/);
+  });
+
+  it('body has adp_workflow with version 1.0', () => {
+    const parsed = JSON.parse(adpAgent(SAMPLE, 'mn_tax.pdf').body) as {
+      adp_workflow: { version: string };
+    };
+    expect(parsed.adp_workflow.version).toBe('1.0');
+  });
+
+  it('maps task_steps to workflow_tasks with correct fields', () => {
+    const parsed = JSON.parse(adpAgent(SAMPLE, 'mn_tax.pdf').body) as {
+      adp_workflow: {
+        workflow_tasks: Array<{
+          task_id: string;
+          action_type: string;
+          domain_object: string;
+          payload: Record<string, unknown>;
+        }>;
+      };
+    };
+    const tasks = parsed.adp_workflow.workflow_tasks;
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].task_id).toBe('task_001');
+    expect(tasks[0].action_type).toBe('create');
+    expect(tasks[0].domain_object).toBe('DeductionCode');
+    expect(tasks[0].payload).toEqual({ code: 'MN-SIT', rate: 0.0535 });
+  });
+
+  it('includes source and generated_at in workflow', () => {
+    const parsed = JSON.parse(adpAgent(SAMPLE, 'payroll.pdf').body) as {
+      adp_workflow: { source: string; generated_at: string };
+    };
+    expect(parsed.adp_workflow.source).toBe('payroll.pdf');
+    expect(parsed.adp_workflow.generated_at).toMatch(/^\d{4}-/);
   });
 });
 

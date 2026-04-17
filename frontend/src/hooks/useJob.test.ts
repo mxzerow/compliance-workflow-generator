@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useJob } from './useJob';
 import { getJob } from '../api/jobs';
+import type { Job, JobStatus } from '../api/jobs';
 
 vi.mock('../api/jobs', () => ({ getJob: vi.fn() }));
 
-const makeJob = (status = 'running') => ({
+const makeJob = (status: JobStatus = 'running'): Job => ({
   id: 'job-1', status, sourceIdentifier: 'test.pdf',
   outputFormats: ['canonical-json'], createdAt: '', updatedAt: '',
   nodeStatuses: {},
@@ -20,7 +21,7 @@ const flushPromises = () =>
   });
 
 describe('useJob', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
   it('returns job data after initial fetch', async () => {

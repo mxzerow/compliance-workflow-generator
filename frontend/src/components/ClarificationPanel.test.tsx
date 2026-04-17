@@ -10,7 +10,7 @@ vi.mock('../api/jobs', () => ({
 
 import { submitClarificationAnswers } from '../api/jobs';
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 const FREE_Q: ClarificationQuestion = {
   parameter: 'overtime_rate',

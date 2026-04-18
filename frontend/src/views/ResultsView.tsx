@@ -26,11 +26,13 @@ export default function ResultsView() {
 
   useEffect(() => {
     if (!id) return;
+    let cancelled = false;
     getJob(id)
-      .then(setJob)
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : 'Failed to load results'),
-      );
+      .then((j) => { if (!cancelled) setJob(j); })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load results');
+      });
+    return () => { cancelled = true; };
   }, [id]);
 
   async function handleDownload(format: string) {
@@ -43,10 +45,12 @@ export default function ResultsView() {
       const a = document.createElement('a');
       a.href = url;
       a.download = `${id}-${format}.${ext}`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Download failed:', err);
+      setError(err instanceof Error ? err.message : 'Download failed');
     } finally {
       setDownloading(null);
     }
@@ -111,7 +115,7 @@ export default function ResultsView() {
     );
   }
 
-  const output = job.canonicalOutput as CanonicalOutput | undefined;
+  const output = job.canonicalOutput;
 
   return (
     <div style={page}>

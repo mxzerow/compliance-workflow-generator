@@ -1,6 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ResultsView from './ResultsView';
 import type { Job } from '../api/jobs';
@@ -11,8 +10,6 @@ vi.mock('../api/jobs', () => ({
 }));
 
 import { getJob, downloadJobOutput } from '../api/jobs';
-
-afterEach(() => cleanup());
 
 const MOCK_JOB: Job = {
   id: 'job-abc',
@@ -97,5 +94,13 @@ describe('ResultsView download buttons', () => {
     await waitFor(() =>
       expect(screen.getByText('Create Deduction Code')).toBeInTheDocument(),
     );
+  });
+
+  it('shows an error when download fails', async () => {
+    vi.mocked(downloadJobOutput).mockRejectedValue(new Error('Network error'));
+    renderResultsView();
+    await waitFor(() => screen.getByRole('button', { name: /canonical json/i }));
+    fireEvent.click(screen.getByRole('button', { name: /canonical json/i }));
+    await waitFor(() => expect(screen.getByText(/network error/i)).toBeInTheDocument());
   });
 });

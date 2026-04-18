@@ -101,3 +101,9 @@ export async function submitClarificationAnswers(
   });
   if (!res.ok) throw new Error(`Failed to submit clarifications: ${res.status}`);
 }
+
+export async function downloadJobOutput(id: string, format: string): Promise<Blob> {
+  const res = await fetch(`/api/jobs/${id}/output/${format}`);
+  if (!res.ok) throw new Error(`Failed to download output: ${res.status}`);
+  return res.blob();
+}

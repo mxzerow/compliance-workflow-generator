@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getJob, downloadJobOutput } from '../api/jobs';
-import type { Job, CanonicalOutput, TaskStep } from '../api/jobs';
+import type { Job, TaskStep } from '../api/jobs';
 
 const FORMAT_LABELS: Record<string, string> = {
   'canonical-json': 'Canonical JSON',

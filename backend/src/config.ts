@@ -14,5 +14,6 @@ export const config = {
   agentsPort: parseInt(process.env.AGENTS_PORT ?? '8000', 10),
   dataDir: process.env.DATA_DIR ?? './data',
   maxUploadSizeMb: parseInt(process.env.MAX_UPLOAD_SIZE_MB ?? '50', 10),
+  maxScrapeChars: parseInt(process.env.MAX_SCRAPE_CHARS ?? '500000', 10),
   persistenceEnabled: process.env.PERSISTENCE_ENABLED === 'true',
 };

@@ -1,0 +1,55 @@
+# Baseline HR Policy Rules — agents/policies/baseline.yaml
+# Loaded by the Risk Agent to check incoming regulations for conflicts.
+# Version: 1.0  Last verified: 2024-01-01
+# DISCLAIMER: General baseline only. Not legal advice.
+# Organizations must verify compliance with their own legal counsel.
+# Update cadence: quarterly (see CONTRIBUTING.md).
+
+rules:
+  - id: FLSA-001
+    description: >
+      FLSA minimum wage: employer must pay at least the federal minimum wage
+      ($7.25/hr as of 2024) to all non-exempt employees.
+    regulation_ref: "29 U.S.C. § 206"
+    severity: blocking
+    applies_to: [full_time_nonexempt, part_time, seasonal, temporary]
+
+  - id: FLSA-002
+    description: >
+      FLSA overtime: non-exempt employees must receive 1.5x regular pay
+      for all hours worked over 40 in a workweek.
+    regulation_ref: "29 U.S.C. § 207"
+    severity: blocking
+    applies_to: [full_time_nonexempt, part_time, seasonal]
+
+  - id: FLSA-003
+    description: >
+      FLSA exempt salary threshold: employees classified as exempt must earn
+      at least $684/week (2024 DOL threshold) on a salary basis.
+    regulation_ref: "29 C.F.R. § 541.600"
+    severity: blocking
+    applies_to: [full_time_exempt]
+
+  - id: REC-001
+    description: >
+      FLSA recordkeeping: payroll records (hours worked, wages paid) must be
+      retained for at least 3 years.
+    regulation_ref: "29 C.F.R. § 516.5"
+    severity: warning
+    applies_to: [all]
+
+  - id: REC-002
+    description: >
+      I-9 retention: employment eligibility records must be kept for 3 years
+      from hire or 1 year after termination, whichever is later.
+    regulation_ref: "8 C.F.R. § 274a.2"
+    severity: warning
+    applies_to: [all]
+
+  - id: NOT-001
+    description: >
+      Federal workplace posting requirements: FLSA (minimum wage), FMLA, OSHA,
+      EPPA, and USERRA notices must be visibly displayed in all work locations.
+    regulation_ref: "29 C.F.R. § 516.4"
+    severity: informational
+    applies_to: [all]

@@ -7,7 +7,7 @@ import { config } from '../config.js';
 import { writeUploadedFile, writeScrapedText } from '../upload/fileWriter.js';
 import { scrapeUrl } from '../upload/urlScraper.js';
 import { dispatchToAgents } from '../dispatch/agentDispatch.js';
-import { adapt } from '../output/index.js';
+import { adapt, SUPPORTED_FORMATS } from '../output/index.js';
 import type { CanonicalOutput } from '../output/types.js';
 
 const router = Router();
@@ -17,9 +17,11 @@ const upload = multer({
 });
 
 function parseFormats(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw as string[];
-  if (typeof raw === 'string') return raw.split(',').map((s) => s.trim()).filter(Boolean);
-  return ['canonical-json'];
+  let formats: string[];
+  if (Array.isArray(raw)) formats = raw as string[];
+  else if (typeof raw === 'string') formats = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  else formats = ['canonical-json'];
+  return formats.filter((f) => SUPPORTED_FORMATS.includes(f));
 }
 
 router.post('/', upload.single('file'), async (req, res) => {
@@ -222,7 +224,8 @@ router.get('/:id/output/:format', (req, res) => {
     return;
   }
   res.setHeader('Content-Type', result.contentType);
-  res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+  const safeFilename = result.filename.replace(/[^a-zA-Z0-9._\-]/g, '_');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
   res.send(result.body);
 });
 

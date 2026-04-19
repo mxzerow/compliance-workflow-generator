@@ -16,8 +16,8 @@ export function adapt(
   output: CanonicalOutput,
   sourceIdentifier: string,
 ): FormatOutput | null {
-  const fn = ADAPTERS[format];
-  return fn ? fn(output, sourceIdentifier) : null;
+  if (!Object.hasOwn(ADAPTERS, format)) return null;
+  return ADAPTERS[format]!(output, sourceIdentifier);
 }
 
 export const SUPPORTED_FORMATS = Object.keys(ADAPTERS);
